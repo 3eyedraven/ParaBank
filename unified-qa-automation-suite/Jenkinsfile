@@ -1,0 +1,115 @@
+pipeline {
+    agent any
+
+    tools {
+        jdk 'JDK17'
+        maven 'Maven'
+    }
+
+    parameters {
+        choice(name: 'ENV', choices: ['qa', 'stage'], description: 'Target test environment')
+        choice(name: 'SUITE', choices: ['ALL', 'API', 'UI'], description: 'Test suite to run')
+        booleanParam(name: 'HEADLESS', defaultValue: true, description: 'Run browser tests headlessly')
+        booleanParam(name: 'RUN_SECURITY_SCANS', defaultValue: true, description: 'Run the OWASP ZAP baseline scan')
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Compile') {
+            steps {
+                sh 'mvn clean test-compile'
+            }
+        }
+
+        stage('Parallel Functional & API Execution') {
+            parallel {
+                stage('API') {
+                    when {
+                        expression { params.SUITE in ['ALL', 'API'] }
+                    }
+                    steps {
+                        sh "mvn surefire:test -Denv=${params.ENV} -Dkarate.env=${params.ENV} -Dheadless=${params.HEADLESS} -Dtest=ApiKarateRunner"
+                    }
+                }
+                stage('UI') {
+                    when {
+                        expression { params.SUITE in ['ALL', 'UI'] }
+                    }
+                    steps {
+                        sh "mvn surefire:test -Denv=${params.ENV} -Dheadless=${params.HEADLESS} -Dtest=UiTestRunner"
+                    }
+                }
+            }
+        }
+
+        stage('SonarQube Static Analysis & Quality Gate') {
+            steps {
+                withSonarQubeEnv('SonarQube-Local') {
+                    sh 'mvn sonar:sonar -Dsonar.projectKey=unified-qa-automation-suite'
+                }
+                timeout(time: 3, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('OWASP ZAP Baseline Scan') {
+            when {
+                expression { params.RUN_SECURITY_SCANS }
+            }
+            steps {
+                sh '''
+                    mkdir -p target/zap-reports
+                    docker run --rm --network host \
+                      -v "$WORKSPACE/target/zap-reports:/zap/wrk:rw" \
+                      ghcr.io/zaproxy/zaproxy:stable \
+                      zap-baseline.py -t http://127.0.0.1:8080/ \
+                      -r zap-baseline-report.html || true
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            junit allowEmptyResults: true, testResults: 'target/surefire-reports/*.xml'
+            publishHTML(target: [
+                allowMissing: true,
+                alwaysLinkToLastBuild: true,
+                keepAll: true,
+                reportDir: 'target/karate-reports',
+                reportFiles: 'karate-summary.html',
+                reportName: 'Karate API Report'
+            ])
+            publishHTML(target: [
+                allowMissing: true,
+                alwaysLinkToLastBuild: true,
+                keepAll: true,
+                reportDir: 'target/cucumber-api-reports/cucumber-html-reports',
+                reportFiles: 'overview-features.html',
+                reportName: 'Cucumber API Report'
+            ])
+            publishHTML(target: [
+                allowMissing: true,
+                alwaysLinkToLastBuild: true,
+                keepAll: true,
+                reportDir: 'target/cucumber-ui-reports',
+                reportFiles: 'cucumber-ui.html',
+                reportName: 'Cucumber UI Report'
+            ])
+            publishHTML(target: [
+                allowMissing: true,
+                alwaysLinkToLastBuild: true,
+                keepAll: true,
+                reportDir: 'target/zap-reports',
+                reportFiles: 'zap-baseline-report.html',
+                reportName: 'OWASP ZAP Baseline Report'
+            ])
+        }
+    }
+}

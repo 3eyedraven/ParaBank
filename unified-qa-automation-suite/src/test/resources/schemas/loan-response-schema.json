@@ -1,0 +1,6 @@
+{
+  "responseDate": "#number",
+  "loanProviderName": "#string",
+  "approved": "#boolean",
+  "accountId": "##number"
+}
