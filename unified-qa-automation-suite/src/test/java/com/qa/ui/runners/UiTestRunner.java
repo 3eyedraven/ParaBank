@@ -14,7 +14,7 @@ import static io.cucumber.junit.platform.engine.Constants.PLUGIN_PROPERTY_NAME;
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "com.qa.ui.steps")
 @ConfigurationParameter(
         key = PLUGIN_PROPERTY_NAME,
-        value = "pretty, json:target/cucumber-ui-reports/cucumber.json, html:target/cucumber-ui-reports/cucumber-ui.html"
+        value = "pretty, json:target/cucumber-ui-reports/cucumber.json, html:target/cucumber-ui-reports/cucumber-ui.html, com.qa.ui.base.CucumberMarkdownPlugin"
 )
 public class UiTestRunner {
 }
