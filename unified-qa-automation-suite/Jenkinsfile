@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     tools {
-        jdk 'JDK17'
+        jdk 'JDK25'
         maven 'Maven'
     }
 
@@ -22,7 +22,7 @@ pipeline {
 
         stage('Compile') {
             steps {
-                sh 'mvn clean test-compile'
+                bat 'mvn clean test-compile'
             }
         }
 
@@ -33,7 +33,7 @@ pipeline {
                         expression { params.SUITE in ['ALL', 'API'] }
                     }
                     steps {
-                        sh "mvn surefire:test -Denv=${params.ENV} -Dkarate.env=${params.ENV} -Dheadless=${params.HEADLESS} -Dtest=ApiKarateRunner"
+                        bat "mvn surefire:test -Denv=${params.ENV} -Dkarate.env=${params.ENV} -Dheadless=${params.HEADLESS} -Dtest=ApiKarateRunner"
                     }
                 }
                 stage('UI') {
@@ -41,7 +41,7 @@ pipeline {
                         expression { params.SUITE in ['ALL', 'UI'] }
                     }
                     steps {
-                        sh "mvn surefire:test -Denv=${params.ENV} -Dheadless=${params.HEADLESS} -Dtest=UiTestRunner"
+                        bat "mvn surefire:test -Denv=${params.ENV} -Dheadless=${params.HEADLESS} -Dtest=UiTestRunner"
                     }
                 }
             }
@@ -50,7 +50,7 @@ pipeline {
         stage('SonarQube Static Analysis & Quality Gate') {
             steps {
                 withSonarQubeEnv('SonarQube-Local') {
-                    sh 'mvn sonar:sonar -Dsonar.projectKey=unified-qa-automation-suite'
+                    bat 'mvn sonar:sonar -Dsonar.projectKey=unified-qa-automation-suite'
                 }
                 timeout(time: 3, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
@@ -63,13 +63,13 @@ pipeline {
                 expression { params.RUN_SECURITY_SCANS }
             }
             steps {
-                sh '''
-                    mkdir -p target/zap-reports
-                    docker run --rm --network host \
-                      -v "$WORKSPACE/target/zap-reports:/zap/wrk:rw" \
-                      ghcr.io/zaproxy/zaproxy:stable \
-                      zap-baseline.py -t http://127.0.0.1:8080/ \
-                      -r zap-baseline-report.html || true
+                bat '''
+                    if not exist target\zap-reports mkdir target\zap-reports
+                    docker run --rm ^
+                      -v "%WORKSPACE%\target\zap-reports:/zap/wrk:rw" ^
+                      ghcr.io/zaproxy/zaproxy:stable ^
+                      zap-baseline.py -t http://host.docker.internal:8080/ ^
+                      -r zap-baseline-report.html || exit /b 0
                 '''
             }
         }
