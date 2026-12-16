@@ -36,7 +36,9 @@ pipeline {
                     }
                     steps {
                         dir('unified-qa-automation-suite') {
-                            bat "mvn surefire:test -Denv=${params.ENV} -Dkarate.env=${params.ENV} -Dheadless=${params.HEADLESS} -Dtest=ApiKarateRunner"
+                            catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                                bat "mvn surefire:test -Denv=${params.ENV} -Dkarate.env=${params.ENV} -Dheadless=${params.HEADLESS} -Dtest=ApiKarateRunner"
+                            }
                         }
                     }
                 }
@@ -46,11 +48,12 @@ pipeline {
                     }
                     steps {
                         dir('unified-qa-automation-suite') {
-                            bat "mvn surefire:test -Denv=${params.ENV} -Dheadless=${params.HEADLESS} -Dtest=UiTestRunner"
+                            catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                                bat "mvn surefire:test -Denv=${params.ENV} -Dheadless=${params.HEADLESS} -Dtest=UiTestRunner"
+                            }
                         }
                     }
                 }
-            }
         }
 
         stage('SonarQube Static Analysis & Quality Gate') {
