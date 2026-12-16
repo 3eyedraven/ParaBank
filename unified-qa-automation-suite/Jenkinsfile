@@ -54,13 +54,14 @@ pipeline {
                         }
                     }
                 }
+            }
         }
 
         stage('SonarQube Static Analysis & Quality Gate') {
             steps {
                 dir('unified-qa-automation-suite') {
                     withSonarQubeEnv('SonarQube-Local') {
-                        bat 'mvn sonar:sonar -Dsonar.projectKey=unified-qa-automation-suite'
+                        bat 'mvn sonar:sonar -Dsonar.projectKey=unified-qa-automation-suite -Dsonar.sources=src/test/java -Dsonar.tests='
                     }
                     timeout(time: 3, unit: 'MINUTES') {
                         waitForQualityGate abortPipeline: true
