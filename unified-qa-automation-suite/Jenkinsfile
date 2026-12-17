@@ -61,7 +61,7 @@ pipeline {
             steps {
                 dir('unified-qa-automation-suite') {
                     withSonarQubeEnv('SonarQube-Local') {
-                        bat 'mvn sonar:sonar -Dsonar.projectKey=unified-qa-automation-suite -Dsonar.sources=src/test/java -Dsonar.tests='
+                        bat 'mvn sonar:sonar -Dsonar.projectKey=unified-qa-automation-suite -Dsonar.sources=src/test/java -Dsonar.java.binaries=target/test-classes "-Dsonar.test.exclusions=**/*"'
                     }
                     timeout(time: 3, unit: 'MINUTES') {
                         waitForQualityGate abortPipeline: true
